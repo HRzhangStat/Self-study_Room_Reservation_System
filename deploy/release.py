@@ -123,9 +123,13 @@ class Deployer:
 
     def verify(self, sha):
         # 从统一网关容器检查三服务，不把内部端口公开暴露。
+        manifest = json.loads((self.root / 'releases' / sha / 'manifest.json').read_text(encoding='utf-8'))
+        urls = ['http://m1:8000/version', 'http://m2:8080/version', 'http://127.0.0.1:8001/version']
+        if 'assistant' in manifest.get('services', []):
+            urls.append('http://assistant:8090/health')
         script = "import json,urllib.request; expected=" + repr(sha) + "; " + (
             "rows=[json.load(urllib.request.urlopen(u,timeout=3)) for u in "
-            "['http://m1:8000/version','http://m2:8080/version','http://127.0.0.1:8001/version']]; "
+            + repr(urls) + "]; "
             "assert all(r['git_sha']==expected for r in rows),rows; print(json.dumps(rows))")
         deadline = time.monotonic() + 120
         while time.monotonic() < deadline:
@@ -161,7 +165,7 @@ class Deployer:
             print(f'已清理 {directory.name}/：{removed} 项，保留 {len(folders) - removed} 项', flush=True)
 
     def deploy(self, archive, sha):
-        old = json.loads(self.state.read_text()) if self.state.exists() else {}
+        old = json.loads(self.state.read_text(encoding='utf-8')) if self.state.exists() else {}
         previous = old.get('current')
         destination = self.root / 'releases' / sha
         manifest = unpack(archive, destination, sha)
@@ -195,11 +199,11 @@ class Deployer:
             print(f'历史发布清理失败（不影响本次部署）：{error}', flush=True)
 
     def rollback(self, target=None):
-        old = json.loads(self.state.read_text())
+        old = json.loads(self.state.read_text(encoding='utf-8'))
         target = validate_sha(target or old.get('previous'))
         if target == old['current']:
             raise ValueError('回滚目标必须不同于当前版本')
-        manifest = json.loads((self.root / 'releases' / target / 'manifest.json').read_text())
+        manifest = json.loads((self.root / 'releases' / target / 'manifest.json').read_text(encoding='utf-8'))
         if not (self.root / 'releases' / target / 'verified.json').is_file():
             raise ValueError('目标版本未在此环境成功部署并验证')
         if manifest['schemas'] != old['schemas']:
@@ -250,7 +254,7 @@ def main():
         elif args.operation == 'rollback':
             deployer.rollback(args.sha)
         else:
-            deployer.verify(args.sha or json.loads(deployer.state.read_text())['current'])
+            deployer.verify(args.sha or json.loads(deployer.state.read_text(encoding='utf-8'))['current'])
 
 
 if __name__ == '__main__':
