@@ -207,6 +207,9 @@ def main():
             agent_write('approve_application', {'id': aid_agent, 'comment': '同意助手接口联调'}, actor)
         wait_for(lambda: agent_call('application', {'id': aid_agent})['data'], lambda row: row['sync_status'] == 'SUCCEEDED')
         agent_write('cancel_application', {'id': aid_agent, 'reason': '联调完成'})
+        # 撤销通过后台队列释放 M1 占用；必须等待实际释放，避免污染下一项审批测试。
+        wait_for(lambda: agent_call('seats', {'room_id': 1, **agent_range})['data'],
+                 lambda rows: bool(rows) and all('M2:' + aid_agent not in row['sources'] for row in rows))
         check('助手通过 M1/M2 真实 API 完成预约取消、教室两级审批撤销和时区转换', True)
         params = {'room_id': 1, 'start': tomorrow.isoformat(), 'end': end.isoformat()}
         def seats():
