@@ -31,3 +31,7 @@
 
 - 一个库三个 schema：实现更简单，但隔离性弱，容易出现跨 schema 查询。
 - 三个独立实例：隔离最强，单机资源成本高。
+
+## 实现进展（待团队决策）
+
+[#13](https://github.com/JQ-ZZ/Self-study_Room_Reservation_System/issues/13) 增补了单机共享 SQLite 方案。统一启动器在全新目录使用同一文件，已有分库和发布路径继续兼容。M1 独占 user_version，M2 持有 alembic_version，M3 与公共层持有 c_alembic_version，各自管理业务表。SQLite 的单写者锁由三服务共享，事务中应避免外部 HTTP 调用。模块边界依赖代码评审与服务 API。恢复步骤见仓库根 README 的“三模块共享 SQLite”。

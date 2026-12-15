@@ -48,3 +48,17 @@ python -m unittest discover -s tests -v
 7. 当前初始化版本为 SQLite `user_version=1`，不是最终 Alembic 迁移体系。Docker、CI/CD、审批发布与回滚等公共工程由成员 B 负责，本 demo 不声称已经完成。
 
 源码、测试、演示说明已提供；不代替你们的独立提交、人工验收和 Review 记录。
+
+### 三模块共享 SQLite（单机）
+
+新目录通过 `scripts/system.py init`、`start` 使用同一份 `shared.sqlite3`。已有分库目录仍沿用原布局。本地 Docker 用 `docker compose --env-file .runtime/compose.env -f compose.yml -f compose.shared.yml up --build` 启动共享卷。发布环境沿用原布局。
+
+迁移已有数据时先停止三服务及后台任务，用 SQLite backup API 或 sqlite3 的 .backup 分别生成三份一致性快照，保留旧目录。准备独立新目录，安全复制原 config.json 以保留服务凭据和 M1 密钥，然后运行：
+
+```sh
+python scripts/merge_sqlite.py backups/m1.sqlite3 backups/m2.sqlite3 backups/m3.sqlite3 new/shared.sqlite3
+python scripts/system.py migrate --data-dir new
+python scripts/system.py start --data-dir new
+```
+
+先在副本演练，检查逐表计数、外键、登录和预约流程。目标已存在时工具会停止，重复运行不会追加记录。共享库备份只需停写并对该文件执行一次 .backup。切换后尚无新写入时，可停止三服务并选择原目录恢复；已有新写入时，须先冻结并备份共享库，人工回迁增量并核对后再切回。不要直接用旧快照覆盖已产生写入的库。

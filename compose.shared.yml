@@ -1,0 +1,21 @@
+services:
+  m1:
+    environment:
+      M1_DB: /data/shared.sqlite3
+    volumes: [shared-data:/data]
+  m2:
+    depends_on:
+      m1:
+        condition: service_healthy
+    environment:
+      M2_DATABASE_URL: sqlite:////data/shared.sqlite3
+    volumes: [shared-data:/data]
+  m3:
+    depends_on:
+      m2:
+        condition: service_healthy
+    environment:
+      M3_DATABASE_URL: sqlite:////data/shared.sqlite3
+    volumes: [shared-data:/data]
+volumes:
+  shared-data:
