@@ -21,6 +21,11 @@ config.set_main_option("sqlalchemy.url", Settings().database_url)
 target_metadata = Base.metadata
 
 
+def include_name(name, type_, parent_names):
+    # Restrict reflection to tables owned by this module in the shared database.
+    return type_ != "table" or name in target_metadata.tables
+
+
 def run_migrations_offline() -> None:
     context.configure(
         url=config.get_main_option("sqlalchemy.url"),
@@ -40,7 +45,8 @@ def run_migrations_online() -> None:
         poolclass=pool.NullPool,
     )
     with connectable.connect() as connection:
-        context.configure(connection=connection, target_metadata=target_metadata, compare_type=True)
+        context.configure(connection=connection, target_metadata=target_metadata,
+                          compare_type=True, include_name=include_name)
         with context.begin_transaction():
             context.run_migrations()
 

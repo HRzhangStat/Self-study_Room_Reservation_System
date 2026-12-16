@@ -33,16 +33,24 @@ def environment(directory, ports=(8000, 8080, 8001)):
             'M1_SERVICE_TOKEN_M2', 'M1_SERVICE_TOKEN_M3', 'M1_COMMON_SERVICE_TOKEN',
             'M2_COMMON_SERVICE_TOKEN', 'M1_CODE_KEY')}
         config.write_text(json.dumps(values, indent=2), encoding='utf-8')
+    shared = directory / 'shared.sqlite3'
+    legacy = [directory / f'm{i}.sqlite3' for i in (1, 2, 3)]
+    if any(path.exists() for path in legacy):
+        if shared.exists():
+            raise ValueError('数据目录同时含新旧库，请选择独立目录')
+        databases = legacy
+    else:
+        databases = [shared] * 3
     env = os.environ.copy()
     env.update(values)
     env.update(PYTHONIOENCODING='utf-8', PYTHONPATH=str(ROOT),
         COMMON_BASE_URL=f'http://127.0.0.1:{ports[2]}',
-        M1_DB=str(directory / 'm1.sqlite3'),
-        M2_DATABASE_URL='sqlite:///' + (directory / 'm2.sqlite3').as_posix(),
+        M1_DB=str(databases[0]),
+        M2_DATABASE_URL='sqlite:///' + databases[1].as_posix(),
         M2_M1_BASE_URL=f'http://127.0.0.1:{ports[0]}',
         M2_AUTO_CREATE_TABLES='false', M2_DEMO_MODE='false', M2_WORKER_ENABLED='true',
         M2_APPROVAL_TIMEOUT_SECONDS='86400',
-        M3_DATABASE_URL='sqlite:///' + (directory / 'm3.sqlite3').as_posix(),
+        M3_DATABASE_URL='sqlite:///' + databases[2].as_posix(),
         M3_M1_BASE_URL=f'http://127.0.0.1:{ports[0]}',
         M3_M2_BASE_URL=f'http://127.0.0.1:{ports[1]}',
         M3_M1_MODE='service', M3_M1_SERVICE_TOKEN=values['M1_SERVICE_TOKEN_M3'],

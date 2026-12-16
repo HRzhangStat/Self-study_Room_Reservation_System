@@ -1,4 +1,4 @@
-"""显式运行的三模块真实 HTTP 联调；独立数据库，只清理本脚本创建的进程。"""
+"""显式运行的三模块真实 HTTP 联调；独立临时共享库，只清理本脚本创建的进程。"""
 from __future__ import annotations
 
 import json
@@ -34,6 +34,8 @@ def main():
             ports.append(sock.getsockname()[1])
     urls = [f'http://127.0.0.1:{port}' for port in ports]
     env = environment(run_dir, ports)
+    shared_url = 'sqlite:///' + Path(env['M1_DB']).as_posix()
+    assert env['M2_DATABASE_URL'] == env['M3_DATABASE_URL'] == shared_url
     env.update(M2_APPROVAL_TIMEOUT_SECONDS='15', M2_SYNC_INTERVAL_SECONDS='0.5',
                M3_SLA_HOURS='0.003', M3_POLL_SECONDS='0.5')
     client = httpx.Client(timeout=8, trust_env=False)
